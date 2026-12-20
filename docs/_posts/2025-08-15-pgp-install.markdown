@@ -69,7 +69,7 @@ Load fedora KDE live environment onto a USB flash drive **A** according to instr
 
 ![File listing of flash drive A containing the Fedora live boot folders boot, EFI, LiveOS and System](/assets/img/2025-08-16_14-41.png)
 
-Download the paperkey RPM from https://koji.fedoraproject.org/koji/packageinfo?packageID=5241 and put it on USB flash drive **B**. Make sure that the version of fedora is the same as your live environment: version is determined by the `fc` suffix at the end of the RPM.
+Download the paperkey RPM from [Koji paperkey package page](https://koji.fedoraproject.org/koji/packageinfo?packageID=5241) and put it on USB flash drive **B**. Make sure that the version of fedora is the same as your live environment: version is determined by the `fc` suffix at the end of the RPM.
 
 ![File listing of flash drive B containing the paperkey, qrencode and zbar Fedora RPM packages](/assets/img/2025-08-16_14-51.png)
 

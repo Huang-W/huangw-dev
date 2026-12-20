@@ -31,4 +31,17 @@ sitemap: false
     }
     {%- assign items_written = items_written | plus: 1 -%}
   {%- endfor -%}
+  {%- for app in site.data.external_apps -%}
+    {%- if items_written > 0 -%},{%- endif -%}
+    {
+      "title": {{ app.title | jsonify }},
+      "url": {{ app.url | jsonify }},
+      "date": "",
+      "type": "app",
+      "tags": {{ app.tags | default: "" | jsonify }},
+      "description": {{ app.description | default: "" | jsonify }},
+      "content": {{ app.description | default: "" | jsonify }}
+    }
+    {%- assign items_written = items_written | plus: 1 -%}
+  {%- endfor -%}
 ]

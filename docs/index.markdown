@@ -27,6 +27,9 @@ Anyways, feel free to send me a email for any reason; I don't bite!
 
 {% for app in site.apps -%}
 - <a href="{{ app.url | relative_url }}">{{ app.title | escape }}</a> - {{ app.description }}
+{% endfor -%}
+{% for app in site.data.external_apps -%}
+- <a href="{{ app.url }}" rel="noopener noreferrer">{{ app.title | escape }}</a> - {{ app.description }}
 {% endfor %}
 ## Other stuff
 

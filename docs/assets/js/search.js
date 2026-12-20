@@ -118,6 +118,7 @@
       head.className = 'search-result-meta';
       var a = document.createElement('a');
       a.href = item.url;
+      if (/^https?:\/\//i.test(item.url)) a.rel = 'noopener noreferrer';
       a.textContent = item.title;
       head.appendChild(a);
       var badge = document.createElement('span');

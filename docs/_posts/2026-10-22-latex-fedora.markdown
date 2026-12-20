@@ -22,6 +22,9 @@ I'm not an expert on LaTeX, so I'm not going to go into too much detail about it
 
 Clone the git repository: `git clone https://github.com/Xyz-yuanhf/yuan-resume && cd yuan-resume`.
 
+```asciinema-latex-git-clone
+```
+
 <details class="transcript-details"><summary>Text summary of terminal recording</summary><p>The terminal runs <code>git clone https://github.com/Xyz-yuanhf/yuan-resume</code> and changes into the new <code>yuan-resume</code> directory.</p></details>
 
 The resume content is in `main.tex`, and the styling (layout, fonts, section formatting) is in `myresume.sty`. The fonts the template uses ship with the repo in the `Fonts/` directory.
@@ -51,6 +54,9 @@ sudo dnf install latexmk texlive texlive-enumitem texlive-latexindent
 ## 3. Build the Resume
 
 From the root of the repo, run: `latexmk -synctex=1 -interaction=nonstopmode -file-line-error -xelatex -outdir=./ main`.
+
+```asciinema-latex-build
+```
 
 <details class="transcript-details"><summary>Text summary of terminal recording</summary><p>The terminal runs <code>latexmk -synctex=1 -interaction=nonstopmode -file-line-error -xelatex -outdir=./ main</code> inside the <code>yuan-resume</code> directory, which builds <code>main.pdf</code>, then returns to the shell prompt.</p></details>
 
