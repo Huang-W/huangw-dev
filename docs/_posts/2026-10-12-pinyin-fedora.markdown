@@ -2,9 +2,10 @@
 layout: post
 title:  "Type Chinese with Pinyin on Fedora 44"
 date:   2026-10-12 16:00:00 -0700
-categories: fedora linux pinyin fcitx5 fcitx kde plasma qt gtk
+tags: [fedora, linux, pinyin, fcitx5, fcitx, kde, plasma, qt, gtk]
 description: "How to configure Pinyin input method for KDE Plasma on Fedora 44."
-mermaid: true
+redirect_from:
+  - /fedora/linux/pinyin/fcitx5/fcitx/kde/plasma/qt/gtk/2026/10/12/pinyin-fedora.html
 ---
 
 Getting pinyin input to work on Linux was a bit more involved (for me) than on MacOS or Windows. Between competing input method frameworks (IBus vs. Fcitx), disparate GUI toolkits (Qt vs. GTK), and the shift from X11 to Wayland compositors, it was easy to run into issues like missing chinese character popups, uncooperative shortcuts, or input methods failing in specific applications.

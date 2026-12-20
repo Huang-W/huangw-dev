@@ -5,6 +5,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const subnetError = document.getElementById('subnet-error');
     const subnetWarning = document.getElementById('subnet-warning');
     const tbody = document.getElementById('subnet-tbody');
+    const subnetForm = document.getElementById('subnet-form');
+    const statusEl = document.getElementById('subnet-status');
+
+    function say(msg) {
+        statusEl.textContent = '';
+        requestAnimationFrame(() => { statusEl.textContent = msg; });
+    }
 
     const colSubnet = document.getElementById('col-subnet');
     const colNetmask = document.getElementById('col-netmask');
@@ -66,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    function initNetwork() {
+    function initNetwork(announce) {
         const ipStr = networkInput.value.trim();
         const maskStr = maskInput.value.trim();
         const ipVal = ipToInt(ipStr);
@@ -74,10 +81,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (ipVal === null || isNaN(maskVal) || maskVal < 0 || maskVal > 32) {
             subnetError.style.display = 'block';
+            networkInput.setAttribute('aria-invalid', ipVal === null ? 'true' : 'false');
+            maskInput.setAttribute('aria-invalid', (isNaN(maskVal) || maskVal < 0 || maskVal > 32) ? 'true' : 'false');
             if (subnetWarning) subnetWarning.style.display = 'none';
             return;
         }
 
+        networkInput.setAttribute('aria-invalid', 'false');
+        maskInput.setAttribute('aria-invalid', 'false');
         subnetError.style.display = 'none';
         if (subnetWarning) subnetWarning.style.display = 'none';
 
@@ -96,6 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         treeRoot = buildTree(baseNetwork, maskVal);
         render();
+        if (announce === true) say(`Network set to ${intToIp(baseNetwork)}/${maskVal}`);
     }
 
     function splitNode(node) {
@@ -106,6 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
         node.left = buildTree(node.address, newMask, node);
         node.right = buildTree(node.address + offset, newMask, node);
         render();
+        say(`Divided ${intToIp(node.address)}/${node.mask} into two /${newMask} subnets`);
     }
 
     function joinNode(node) {
@@ -113,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
         node.left = null;
         node.right = null;
         render();
+        say(`Joined subnets into ${intToIp(node.address)}/${node.mask}`);
     }
 
     function render() {
@@ -183,15 +197,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (colDivide && colDivide.checked) {
                     const divCell = tr.lastElementChild;
                     if (node.mask < 32) {
-                        const divLink = document.createElement('a');
-                        divLink.textContent = 'Divide';
-                        divLink.href = '#';
-                        divLink.style.cssText = 'color: #0056b3; text-decoration: underline;';
-                        divLink.onclick = (e) => {
-                            e.preventDefault();
-                            splitNode(node);
-                        };
-                        divCell.appendChild(divLink);
+                        const divBtn = document.createElement('button');
+                        divBtn.type = 'button';
+                        divBtn.className = 'subnet-divide-btn';
+                        divBtn.textContent = 'Divide';
+                        divBtn.setAttribute('aria-label', `Divide ${intToIp(node.address)}/${node.mask}`);
+                        divBtn.addEventListener('click', () => splitNode(node));
+                        divCell.appendChild(divBtn);
                     }
                 }
 
@@ -206,7 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     
                     const leafSpan = document.createElement('span');
                     leafSpan.textContent = `/${node.mask}`;
-                    leafSpan.style.cssText = 'display: inline-block; color: #666; font-size: 0.9em; width: 100%; box-sizing: border-box;';
+                    leafSpan.className = 'subnet-leaf-label';
                     leafTd.appendChild(leafSpan);
                     tr.appendChild(leafTd);
 
@@ -215,14 +227,18 @@ document.addEventListener('DOMContentLoaded', () => {
                         td.rowSpan = cell.rowspan;
                         td.className = 'join-cell';
                         td.style.verticalAlign = 'middle';
-                        td.style.cursor = 'pointer';
                         td.style.textAlign = 'center';
-                        td.title = `Join subnets into /${cell.nodeToJoin.mask}`;
-                        
-                        td.onclick = () => joinNode(cell.nodeToJoin);
-                        
-                        td.textContent = `/${cell.nodeToJoin.mask}`;
-                        
+
+                        const joinCidr = `${intToIp(cell.nodeToJoin.address)}/${cell.nodeToJoin.mask}`;
+                        const joinBtn = document.createElement('button');
+                        joinBtn.type = 'button';
+                        joinBtn.className = 'subnet-join-btn';
+                        joinBtn.textContent = `/${cell.nodeToJoin.mask}`;
+                        joinBtn.title = `Join subnets into ${joinCidr}`;
+                        joinBtn.setAttribute('aria-label', `Join subnets into ${joinCidr}`);
+                        joinBtn.addEventListener('click', () => joinNode(cell.nodeToJoin));
+                        td.appendChild(joinBtn);
+
                         tr.appendChild(td);
                     });
                 }
@@ -242,10 +258,10 @@ document.addEventListener('DOMContentLoaded', () => {
         generateRows(treeRoot, 0, []);
     }
 
-    updateBtn.addEventListener('click', initNetwork);
+    subnetForm.addEventListener('submit', e => {
+        e.preventDefault();
+        initNetwork(true);
+    });
 
-    networkInput.addEventListener('keypress', e => { if (e.key === 'Enter') initNetwork(); });
-    maskInput.addEventListener('keypress', e => { if (e.key === 'Enter') initNetwork(); });
-
-    initNetwork();
+    initNetwork(false);
 });

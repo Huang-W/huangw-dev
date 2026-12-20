@@ -1,0 +1,9 @@
+- title: "agy-token (antigravity-plugin-token)"
+  url: "https://github.com/Huang-W/antigravity-plugin-token"
+  description: "Antigravity CLI plugin for zero-token /tokens usage analytics, trends, interactive HTML reports, and a standalone terminal TUI."
+  tags:
+    - app
+    - tool
+    - cli
+    - antigravity
+    - go

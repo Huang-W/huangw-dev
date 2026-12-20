@@ -1,8 +1,14 @@
-[<ins><a href="/">homepage</a></ins>]
-{%- unless page.url == "/blog/" %}[<ins><a href="/blog/">blog</a></ins>]{%- endunless %}
-{%- unless page.url == "/apps/" %}[<ins><a href="/apps/">apps</a></ins>]{%- endunless %}
-{%- if site.email -%}
-[<ins><a class="u-email" href="mailto:{{ site.email }}">{{ site.email }}</a></ins>]
-{%- endif -%}
-[<ins><a href="/feed.xml">RSS</a></ins>]
-{%- include darkmode.html -%}
+<nav class="site-nav-bar" aria-label="{{ include.label | default: 'Primary' }}">
+  <ul class="nav-links">
+    <li><span aria-hidden="true">[</span><a href="{{ '/' | relative_url }}"{% if page.url == "/" %} aria-current="page"{% endif %}>homepage</a><span aria-hidden="true">]</span></li>
+    <li><span aria-hidden="true">[</span><a href="{{ '/blog/' | relative_url }}"{% if page.url == "/blog/" %} aria-current="page"{% endif %}>blog</a><span aria-hidden="true">]</span></li>
+    <li><span aria-hidden="true">[</span><a href="{{ '/apps/' | relative_url }}"{% if page.url == "/apps/" %} aria-current="page"{% endif %}>apps</a><span aria-hidden="true">]</span></li>
+    <li><span aria-hidden="true">[</span><a href="{{ '/search/' | relative_url }}"{% if page.url == "/search/" %} aria-current="page"{% endif %}>search</a><span aria-hidden="true">]</span></li>
+    {%- if site.email -%}
+    <li><span aria-hidden="true">[</span><a class="u-email" href="mailto:{{ site.email }}">{{ site.email }}</a><span aria-hidden="true">]</span></li>
+    {%- endif -%}
+    <li><span aria-hidden="true">[</span><a href="https://github.com/Huang-W/" rel="me noopener noreferrer">github</a><span aria-hidden="true">]</span></li>
+    <li><span aria-hidden="true">[</span><a href="{{ '/feed.xml' | relative_url }}" aria-label="Atom feed">RSS</a><span aria-hidden="true">]</span></li>
+  </ul>
+  {%- include darkmode.html -%}
+</nav>

@@ -1,0 +1,18 @@
+# Install home assistant on proxmox
+
+Download the qcow2 file
+
+Create VM without disk medium, and assign storage LV.
+- BIOS should be OVMF (UEFI)
+
+Use qemu to load the qcow2 file onto filesystem
+```
+# Replace 101 with your VM ID
+qm importdisk 101 haos_generic-x86-64-16.0.img local-lvm
+
+# Assign the disk to your VM as device scsi0
+
+# Resize the disk to 32G
+qm disk resize 101 scsi0 32G
+
+```

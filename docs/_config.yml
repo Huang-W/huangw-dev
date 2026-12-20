@@ -29,28 +29,42 @@ github_username:  huang-w
 linkedin_username: huangw91
 rss: rss
 darkmode: true
+lang: en-US
+permalink: /blog/:year/:month/:day/:title/
+
+author:
+  name: Ward
+  email: ward@huangw.dev
+  uri: https://huangw.dev
+
+social:
+  name: Ward
+  links:
+    - https://github.com/huang-w
+    - https://www.linkedin.com/in/huangw91
 
 # Build settings
 theme: minima
 plugins:
   - jekyll-feed
-
-header_pages: # Pages that should be displayed in the header.
-  - index.markdown
-  - blog.markdown
-  - apps.markdown
-  - about.markdown
+  - jekyll-seo-tag
+  - jekyll-sitemap
+  - jekyll-redirect-from
 
 defaults:
   - scope:
       path: "assets/img"
     values:
       image: true
+  - scope:
+      path: ""
+      type: "apps"
+    values:
+      seo:
+        type: WebApplication
 
 include:
   - .well-known
-
-show_dir_listinng: False # Whether to show directory listing for directories without index files.
 
 huangw:
   pgp_key: "69mxofunysijdray184nfoddjzhkxuiw" # The PGP key ID for the author's public key.
@@ -79,6 +93,7 @@ exclude:
 
 feed:
   excerpt_only: true
+  posts_limit: 50
 
 collections:
   apps:

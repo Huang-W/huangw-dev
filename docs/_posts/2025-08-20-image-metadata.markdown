@@ -2,11 +2,13 @@
 layout: post
 title:  "Removing metadata from images"
 date:   2025-08-20 13:00:00 -0700
-categories: exiftool geotag image metadata privacy security
+tags: [exiftool, geotag, image, metadata, privacy, security]
 description: "Why to care about metadata in images, and how to remove them."
+redirect_from:
+  - /exiftool/geotag/image/metadata/privacy/security/2025/08/20/image-metadata.html
 ---
 
-![Timestamp](/assets/img/2025-08-20_20-34.png)
+![Screenshot of an r/xkcd Reddit post asking if anyone looked at the image file metadata, above a hand-drawn clock face](/assets/img/2025-08-20_20-34.png)
 
 So, you have probably done this at one point or another: snap a picture on your cell phone and share that picture with the world at large. Now, you are probably aware that images contain metadata, including location and time. For various reasons, we might not want to share the location where a picture was taken, or time that it was taken. Maybe we were supposed to be at work that day or maybe we don't want people to know our home address, but most probably we didn't everyone to know that we were secretly at a [Carly Rae Jepson](https://www.youtube.com/watch?v=78hnLziDayQ) concert (don't judge me).
 
@@ -76,7 +78,7 @@ echo "https://geohack.toolforge.org/geohack.php?params=${PARAMS}"
 
 You should get a URL [like this](https://geohack.toolforge.org/geohack.php?params=64_46_27_S_64_3_10_W).
 
-![Palmer station!](/assets/img/2025-08-20_18-02.png)
+![GeoHack map for coordinates 64 degrees 46 minutes 27 seconds South, 64 degrees 3 minutes 10 seconds West pinpointing Palmer Station in Antarctica](/assets/img/2025-08-20_18-02.png)
 
 Okay, so probably this picture wasn't really taken in Antartica, which just goes to show, that anyone can modify the metadata in an image.
 

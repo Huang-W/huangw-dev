@@ -2,14 +2,16 @@
 layout: post
 title:  "Transferring files using netcat"
 date:   2025-08-21 13:00:00 -0700
-categories: nmap nc netcat file.transfer
+tags: [nmap, nc, netcat, file.transfer]
 description: "No secure file copy? No problem (well, maybe)."
 mermaid: true
+redirect_from:
+  - /nmap/nc/netcat/file.transfer/2025/08/21/netcat.html
 ---
 
 Today, we're going to make enemies of both the IT and Security departments. Today, we transfer sensitive files out of our ~~work~~ laptop using netcat.
 
-![nmap logo](/assets/img/nmap_logo.png)
+![Nmap logo](/assets/img/nmap_logo.png)
 
 Okay, I swear I'm not really trying to spawn security alerts for the organization, but really I had very little choice. I'm just trying to reimburse these phone and internet bills, but it's almost like the company doesn't want me to: I can't plug flash drives into my work laptop; I don't want to send semi-sensitive information over email, access to various file-sharing services has been blocked, I don't want to use my personal passwords on my work laptop, and I don't have a NAS setup yet. So, you can see, this is just the fastest option for me.
 
@@ -27,12 +29,14 @@ We'll call the first computer **listener** as it will be listening and waiting f
 
 First, let's gather the private listening address of the **listener**. This might be the address leased by the **listener** from an upstream DHCP server. You can usually find this address using `ip addr` command.
 
-![ip addr](/assets/img/2025-08-21_14-58.png)
+![Terminal output of ip addr showing wireless interface wlp0s20f3 with local IPv4 address 192.168.1.44/24](/assets/img/2025-08-21_14-58.png)
 
 So my **listener**'s address is currently `192.168.1.44` in this network. I'm going to do the file transfer through an intermediate node so that it's easier for me to screen record; we'll call the node **proxy**. You can omit the **proxy** and modify the command used by the **sender** to use the IP of the **listener**. The **listener** and the **sender** in my experiment are both running on `192.168.1.44`. But the transfer itself will go through the **proxy** at `192.168.1.27`.
 
 ```mermaid
 graph LR
+accTitle: Netcat file transfer through a proxy
+accDescr: A sender at 192.168.1.44 pipes a file with nc to a proxy at 192.168.1.27 on port 9899, which forwards it to a listener at 192.168.1.44 that writes it to a file named out
 A["`Sender (<ins>192.168.1.**44**</ins>)
 *nc 192.168.1.27 9899 < in*`"] --> B
 B("`Proxy (<ins>192.168.1.**27**</ins>)
@@ -43,13 +47,15 @@ B --> C["`Listener (<ins>192.168.1.**44**</ins>)
 
 And here's the results
 
-![Transfer file test 1](/assets/vid/Screencast_20250821_202039.webp)
+![Animated screencast demonstrating a file transfer using netcat from sender through proxy to listener](/assets/vid/Screencast_20250821_202039.webp)
 
 We can encrypt the content if we want. `gpg` also supports symmetric encryption using a passphrase with the `--symmetric` option, so we don't need a pgp key to encrypt any data.
 
 ```mermaid
 %%{ init: { "flowchart": { "markdownAutoWrap": "false", "wrappingWidth": "1980" } } }%%
 graph TD
+accTitle: Encrypted netcat file transfer through a proxy
+accDescr: The sender encrypts the file with gpg and sends it with nc to the proxy at 192.168.1.27, which forwards it to the listener that saves out.gpg and decrypts it with gpg
 A["Sender (<ins>192.168.1.**44**</ins>)
 
 *nc 192.168.1.27 9899 < <( gpg --output - --recipient ward@huangw.dev --encrypt in )*"] --> B

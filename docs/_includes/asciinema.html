@@ -5,6 +5,12 @@
     window.addEventListener('load', function () {
         const prefix = 'language-asciinema-';
         const seen = new Set();
+        const titles = {
+            'latex-git-clone': 'Cloning the LaTeX resume template',
+            'latex-build': 'Building the resume PDF with latexmk',
+            'agy': 'Antigravity CLI session',
+            'agy-context': 'Inspecting the context window with /context'
+        };
 
         document.querySelectorAll('code[class*="' + prefix + '"]').forEach(function (el) {
             // Find the class that starts with the prefix and extract its suffix.
@@ -17,9 +23,23 @@
             if (seen.has(suffix)) return; // one player per unique suffix
             seen.add(suffix);
 
-            // Replace the rendered code block with the player.
-            el.innerHTML = '';
-            AsciinemaPlayer.create('{{ "/assets/cast/" | relative_url }}' + suffix + '.cast', el);
+            const title = titles[suffix] || suffix.replace(/-/g, ' ');
+            const figure = document.createElement('figure');
+            figure.className = 'asciinema-figure';
+            figure.setAttribute('role', 'region');
+            figure.setAttribute('aria-label', 'Terminal recording: ' + title);
+            const mount = document.createElement('div');
+            mount.className = 'asciinema-mount';
+            const caption = document.createElement('figcaption');
+            caption.className = 'asciinema-caption';
+            caption.textContent = 'Terminal recording: ' + title;
+            figure.appendChild(mount);
+            figure.appendChild(caption);
+
+            // Replace the rendered code block with the player figure.
+            const target = el.parentElement && el.parentElement.tagName === 'PRE' ? el.parentElement : el;
+            target.replaceWith(figure);
+            AsciinemaPlayer.create('{{ "/assets/cast/" | relative_url }}' + suffix + '.cast', mount);
         });
     });
 </script>

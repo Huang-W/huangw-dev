@@ -16,17 +16,21 @@ I have a public [PGP key]({{ wh_pgp_keys | map: "path" | first }}?l={{ site.huan
 Anyways, feel free to send me a email for any reason; I don't bite!
 
 ---
-<br>
-<!-- site.posts is sotred in reverse chronological order -->
+<!-- site.posts is sorted in reverse chronological order -->
 {%- assign date_format = site.minima.date_format | default: "%Y-%m-%d" -%}
-All [blog](/blog/) entries:
+## All [blog](/blog/) entries
+
 {% for post in site.posts -%}
-- <a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a> ({{ post.date | date: date_format }})
+- <a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a> (<time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: date_format }}</time>)
 {% endfor %}
-All [apps](/apps/):
+## All [apps](/apps/)
+
 {% for app in site.apps -%}
 - <a href="{{ app.url | relative_url }}">{{ app.title | escape }}</a> - {{ app.description }}
+{% endfor -%}
+{% for app in site.data.external_apps -%}
+- <a href="{{ app.url }}" rel="noopener noreferrer">{{ app.title | escape }}</a> - {{ app.description }}
 {% endfor %}
+## Other stuff
 
-Other stuff:
-- SJSU capstone project: [Cloud gaming with in-game video conferencing](github.com/Huang-W/zoom-gaming)
+- SJSU capstone project: [Cloud gaming with in-game video conferencing](https://github.com/Huang-W/zoom-gaming)
