@@ -7,7 +7,9 @@ description: "How to build a XeLaTeX resume template on Fedora 44, with optional
 mermaid: false
 asciinema: true
 redirect_from:
+  - /fedora/linux/latex/xelatex/latexmk/resume/vscode/2026/10/23/latex-fedora.html
   - /fedora/linux/latex/xelatex/latexmk/resume/vscode/2026/10/22/latex-fedora.html
+  - /blog/2026/10/23/latex-fedora/
 ---
 
 As many of you know, LaTeX is one of the most popular tools for producing scientific documents. The ability to share a common vocabulary and formatting convention -- especially within a journal or university -- really brings up the efficiency of researchers and the quality of the final products. Some of our friends even use LaTeX to [take notes](https://castel.dev/post/lecture-notes-1/)!
