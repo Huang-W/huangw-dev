@@ -3,32 +3,40 @@ layout: default
 ---
 <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
 
-  {%- include mermaid.html -%}
-
   {%- include asciinema.html -%}
 
   <header class="post-header">
     <h1 class="post-title p-name" itemprop="name headline">{{ page.title | escape }}</h1>
+    {%- if page.author -%}
     <p class="post-meta">
-      {%- if page.author -%}
       • <span itemprop="author" itemscope itemtype="http://schema.org/Person"><span class="p-author h-card"
           itemprop="name">{{ page.author }}</span></span>
-      {%- endif -%}</p>
+    </p>
+    {%- endif -%}
   </header>
 
   <div class="post-content e-content" itemprop="articleBody">
-    {{ content }}
+    {{ content | replace: '<img ', '<img loading="lazy" decoding="async" ' }}
   </div>
-  <time class="dt-published" datetime="{{ page.date | date_to_xmlschema }}" itemprop="datePublished">
-    {%- assign date_format = site.minima.date_format | default: "%b %-d, %Y" -%}
-    Originally posted: <b>{{ page.date | date: date_format }}</b>
-  </time>
-  {%- if page.lastUpdated -%}
-  <br>
-  <time class="dt-published" datetime="{{ page.date | date_to_xmlschema }}" itemprop="datePublished">
-    {%- assign date_format = site.minima.date_format | default: "%b %-d, %Y" -%}
-    Last edited: <b>{{ page.lastUpdated | date: date_format }}</b>
-  </time>
+  {%- assign date_format = site.minima.date_format | default: "%b %-d, %Y" -%}
+  {%- assign updated_at = page.last_modified_at | default: page.lastUpdated -%}
+  <p class="post-dates">
+    <time class="dt-published" datetime="{{ page.date | date_to_xmlschema }}" itemprop="datePublished">
+      Originally posted: <strong>{{ page.date | date: date_format }}</strong>
+    </time>
+    {%- if updated_at -%}
+    <br>
+    <time class="dt-updated" datetime="{{ updated_at | date_to_xmlschema }}" itemprop="dateModified">
+      Last edited: <strong>{{ updated_at | date: date_format }}</strong>
+    </time>
+    {%- endif -%}
+  </p>
+
+  {%- if page.previous or page.next -%}
+  <nav class="post-nav" aria-label="Post navigation">
+    {%- if page.previous -%}<a href="{{ page.previous.url | relative_url }}" rel="prev"><span aria-hidden="true">&larr;</span> <span class="sr-only">Previous post: </span>{{ page.previous.title | escape }}</a>{%- else -%}<span></span>{%- endif -%}
+    {%- if page.next -%}<a href="{{ page.next.url | relative_url }}" rel="next"><span class="sr-only">Next post: </span>{{ page.next.title | escape }} <span aria-hidden="true">&rarr;</span></a>{%- endif -%}
+  </nav>
   {%- endif -%}
 
   {%- if site.disqus.shortname -%}

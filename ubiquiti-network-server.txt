@@ -1,0 +1,28 @@
+# 
+
+Download ubuntu server .iso
+
+Create VM in proxmox with the iso.
+Set BIOS to EFI
+
+go through install procedure
+
+# on proxmox server
+qm set 102 -serial0 socket
+
+# on ubuntu VM
+systemctl enable serial-getty@ttyS0
+systemctl enable serial-getty@ttyS1
+sudo su root
+sed -i -e 's/GRUB_CMDLINE_LINUX=""/GRUB_CMDLINE_LINUX="quiet console=tty0 console=ttyS0,115200" /etc/default/grub
+update-grub
+
+# Reboot the machine
+reboot
+
+# From proxmox server
+qm 102 terminal
+
+# Install mongodb
+
+# Install latest version of network server from https://community.ui.com/releases

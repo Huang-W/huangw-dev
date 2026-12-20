@@ -1,25 +1,13 @@
 ---
 permalink: /404.html
-layout: page
+layout: default
+title: "Page Not Found"
+robots: noindex, follow
+sitemap: false
 ---
 
-<style type="text/css" media="screen">
-  .container {
-    margin: 10px auto;
-    max-width: 600px;
-    text-align: center;
-  }
-  h1 {
-    margin: 30px 0;
-    font-size: 4em;
-    line-height: 1;
-    letter-spacing: -1px;
-  }
-</style>
-
-<div class="container">
-  <h1>404</h1>
-
-  <p><strong>Page not found :(</strong></p>
-  <p>The requested page could not be found.</p>
-</div>
+<section class="not-found-container">
+  <h1 class="not-found-heading">404</h1>
+  <p><strong>Page not found</strong></p>
+  <p>The requested page could not be found. Try returning to the <a href="{{ '/' | relative_url }}">homepage</a>, browsing the <a href="{{ '/blog/' | relative_url }}">blog</a>, or using <a href="{{ '/search/' | relative_url }}">site search</a>.</p>
+</section>

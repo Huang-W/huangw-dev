@@ -1,12 +1,16 @@
-<header class="site-header" role="banner">
+<header class="site-header">
   <div class="wrapper">
-    <h1 class="page-heading"><a href="/" style="color: inherit; text-decoration: none;">{{ site.title }}</a></h1>
+    {%- if page.url == "/" -%}
+    <h1 class="page-heading"><a href="{{ '/' | relative_url }}" class="site-brand-link">{{ site.title | escape }}</a></h1>
+    {%- else -%}
+    <p class="page-heading site-brand"><a href="{{ '/' | relative_url }}" class="site-brand-link">{{ site.title | escape }}</a></p>
+    {%- endif -%}
     <p>
       <em>
-        Opinions, among other things, that someone decided were worth putting online.
+        {{ site.description }}
       </em>
     </p>
     <hr>
-    {% include navigation.html %}
+    {% include navigation.html label="Primary" %}
   </div>
 </header>

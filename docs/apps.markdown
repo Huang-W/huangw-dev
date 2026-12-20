@@ -1,9 +1,9 @@
 ---
 layout: apps
+title: Web Apps
 permalink: /apps/
+description: "Browser-based networking and developer utilities, including FunnIP and a visual IPv4 subnet calculator."
 ---
-
-### Web Apps
 
 {% if site.apps.size > 0 %}
 <ul>

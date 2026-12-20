@@ -1,70 +1,50 @@
 ---
 layout: post
 title:  "Self-hosted agents using Antigravity, vLLM (qwen4), llama.cpp (qwen3.5), and LiteLLM"
-date:   2026-12-04 18:00:00 -0800
-categories: ai llm antigravity vllm llamacpp litellm fedora homelab
-description: "How to run Antigravity CLI v1.5.24 (agy) with a hybrid local-model architecture using vLLM (Qwen4) on DGX Spark, llama-server (Qwen3.5) on an AMD 7800 XT, and a LiteLLM + Caddy gateway on the agy client—plus TLS, /context, and subagent frontmatter gotchas."
+date:   2026-12-06 18:00:00 -0800
+tags: [ai, llm, antigravity, vllm, llamacpp, litellm, fedora, homelab]
+description: "How to run Antigravity CLI v1.5.24 (agy) with a hybrid local-model architecture using vLLM (Qwen4) on DGX Spark, llama-server (Qwen3.5) on an AMD 7800 XT, and a TLS-enabled LiteLLM + Caddy gateway machine—plus TLS setup, /context, and subagent frontmatter gotchas."
 mermaid: true
+asciinema: false
 ---
-
-The usefulness of agentic development cannot be overstated. From 18-year old vulnerabilities in [network boot code](https://thehackernews.com/2026/12/google-and-anthropic-ai-found-18-year.html) to mathematical [conjectures (potentially) turned proof](https://www.scientificamerican.com/article/anthropic-mathematician-claims-to-prove-riemann-hypothesis-most-famous-problem-in-all-of-math/), AI agents are proving their worth in a wide range of applications.
-
-The relative ease of interacting with an LLM model belies the complexity of the tooling required to develop them, and make them useful. In this post, we will discuss the latter.
-
-## 0. Primer on harnesses and the antigravity CLI
-
-Feel free to skip to [why self-hosted models](#why-self-hosted-models) if you're already familiar with harnesses or the [`Google Antigravity CLI`](https://antigravity.google/product/antigravity-cli) (`agy`).
-
-For additional reading on `agy`, you might find it helpful to consult:
-1. `agy`'s [asynchronous execution model](https://antigravity.google/docs/subagents/?tab=cli)
-2. The [`/agents`](https://antigravity.google/docs/cli/commands/agents/) command
-3. [How AI agents work](https://antigravity.google/docs/learn/how-agents-work/)
-4. `agy`'s built-in [`Orchestrator`](https://antigravity.google/docs/models/#orchestrator) model (available on Google AI Pro and AI Ultra plans)
-
-### 0.1 The 50,000 foot view of a harness
-
-In AI systems, a harness is the runtime wrapper and control plane that surrounds a model to turn raw inference into reliable execution. Rather than letting a model operate in isolation, the harness manages context assembly, tool routing, memory state, guardrails, retries, and sandboxing across each turn or loop. It acts as the operational boundary between probabilistic model outputs and deterministic software behavior, making complex workflows observable, testable, and safe to run in production.
-
-Harnesses are distinct from base models in several key ways: they are responsible for *orchestration* rather than *inference*, they enforce *consistency* rather than generating free-form text, and they introduce *engineering controls* (like guardrails, retries, and validation) that are absent from the raw model weights. While a model answers a prompt, a harness executes a reliable workflow.
-
-In agentic development, a running harness process inherits permissions from the user who invokes it. These include host networking privileges, filesystem access, and the ability to execute arbitrary commands. Some harnesses, like the `agy`, are designed to enforce guardrails on subprocesses, intending to operate using a subset of the invoking user's permissions. The LLMs (large language models) themselves typically are not immediately aware of these guardrails, nor do LLM servers usually have the ability to invoke arbitrary commands. Cyberattacks by so-called [rogue AI agents](https://en.wikipedia.org/wiki/2026_cyberattacks_by_rogue_OpenAI_agents) are not chance occurrences, but rather a result of human decisions that resulted in harnesses having excessive autonomy.
-
-### 0.2 Making the harness work for you
-
-
-
-## Why self-hosted models?
 
 Running coding agents like [Google Antigravity CLI](https://antigravity.google/product/antigravity-cli) (`agy`) against cloud APIs is convenient, but there are plenty of reasons to run a local stack instead: to keep homelab repos private on your own hardware, to avoid cloud quota limits during long refactoring sessions, or to simply have your local GPUs earn their keep.
 
 For local development, a single model is rarely the answer: large MoE ([Mixture of Experts](https://huggingface.co/blog/moe)) or 30B+ (30 billion+) parameter models are great at planning, architecture, and reviewing diffs, but require large amounts of unified memory and have comparatively slower throughput. Smaller 9B parameter models running directly on a workstation GPU can chew through scoped file edits and shell commands at 50+ tokens/second, but are limited to smaller context windows. The solution is to use different models for different tasks.
 
-In this post, I'll walk through how to run `agy` with a split orchestrator/executor local architecture spread over three machines:
+This post walks through how to run `agy` with a split orchestrator/executor local architecture spread over four machines:
 
 * **[`vllm-server`](https://vllm.ai/) on a NVIDIA DGX Spark** (128GB unified memory) serving [**Qwen4**](https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b) ([`Qwen/Qwen4-35B-A3B-FP8`](https://huggingface.co/Qwen/Qwen4-35B-A3B)) for planning and orchestration, listening directly on host port `8000` (no reverse proxy).
 * **[`llama-server`](https://llama-cpp.com/) on the AMD 7800 XT machine** (16 GB VRAM) serving [**Qwen3.5**](https://qwen.ai/blog?id=qwen3.5&) ([`Qwen3.5-9B-UD-Q6_K_XL.gguf`](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF)) for subagent execution, listening directly on host port `8080` (no reverse proxy).
-* **[`litellm-router`](https://www.litellm.ai/) and [Caddy](https://caddyserver.com/) on the `agy` client machine** unifying both backends behind a single OpenAI-compatible gateway on `localhost:4000`. Caddy runs with TLS disabled by default; I'll show how to enable it.
+* **[`litellm-router`](https://www.litellm.ai/) and [Caddy](https://caddyserver.com/) on a dedicated gateway machine** (`router.internal.example.com`) unifying both backends behind a single OpenAI-compatible gateway. Caddy terminates TLS on port `8443`.
+* **The `agy` client machine** runs the CLI and talks to the gateway over HTTPS.
 
-Along the way, we'll cover some important adjustments you'll likely run into: **enabling TLS** on Caddy, why **`/context` shows a number that isn't your real context window**, a subtle **`model:` frontmatter parsing quirk** in `agy` subagent configs, and options to consider when available VRAM becomes a concern.
+Along the way, the post covers some important adjustments you are likely to run into: **TLS** on Caddy, why **`/context` shows a number that isn't your real context window**, a subtle **`model:` frontmatter parsing quirk** in `agy` subagent configs, and options to consider when available VRAM becomes a concern.
+
+> New to agent harnesses or the [Google Antigravity CLI](https://antigravity.google/product/antigravity-cli) (`agy`)? Start with the [Antigravity CLI primer]({% post_url 2026-12-06-antigravity-cli-primer %}) first.
 
 ---
 
 ## 1. Architecture Overview
 
 ```mermaid
-flowchart LR
-    subgraph Client["agy Client Machine (localhost)"]
-        direction TB
+flowchart TD
+accTitle: Local model architecture for agy
+accDescr: The agy client runs a local orchestrator and local executor that call a Caddy TLS proxy and LiteLLM router on a gateway machine, which routes to vLLM on a DGX Spark and llama-server on an AMD 7800 XT
+    subgraph Client["agy Client Machine"]
         ORCH["agy: local-orchestrator\n(--model qwen4-35b-a3b)"]
         EXEC["agy: local-executor\n(model: flash -> local-qwen3.5-9b)"]
-        CADDY["caddy-proxy\n127.0.0.1:4000 (HTTP, TLS disabled)"]
-        ROUTER["litellm-router\nlitellm-router:4000 (Bearer Auth)"]
-
         ORCH -- "invoke_subagent" --> EXEC
-        ORCH -- "OpenAI API" --> CADDY
-        EXEC -- "OpenAI API" --> CADDY
+    end
+
+    subgraph Gateway["Gateway Machine (router.internal.example.com)"]
+        CADDY["caddy-proxy\n:8443 (HTTPS / TLS)"]
+        ROUTER["litellm-router\nlitellm-router:4000 (Bearer Auth)"]
         CADDY -- "Internal Podman HTTP\n(llm_network)" --> ROUTER
     end
+
+    ORCH -- "OpenAI API\nHTTPS :8443" --> CADDY
+    EXEC -- "OpenAI API\nHTTPS :8443" --> CADDY
 
     subgraph Spark["NVIDIA DGX Spark (LAN Server)"]
         VLLM["vllm-server (Docker CUDA)\nspark:8000\nqwen4-35b-a3b"]
@@ -84,9 +64,9 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | **`vllm-server`** | DGX Spark | Docker (NVIDIA GPU) | `Qwen/Qwen4-35B-A3B-FP8` (`qwen4-35b-a3b`) | Main orchestrator model (262k context, FP8 KV cache); listens on host port `:8000`, no ingress proxy |
 | **`llama-server`** | AMD 7800 XT machine | Podman Quadlet (ROCm) | `Qwen3.5-9B-UD-Q6_K_XL.gguf` (`local-qwen3.5-9b`) | Fast subagent executor (4 × 64k context parallel slots, 262,144 total); listens on host port `:8080`, no ingress proxy |
-| **`litellm-router`** | `agy` client (`localhost`) | Podman Quadlet | Exposes both aliases | OpenAI-compatible gateway enforcing Bearer auth; reachable only through Caddy on the internal `llm_network` |
-| **`caddy-proxy`** | `agy` client (`localhost`) | Podman Quadlet | — | Ingress for LiteLLM on `127.0.0.1:4000`; TLS disabled by default (see [Section 4.4](#44-enabling-tls-on-caddy)) |
-| **`agy` + `agy-local`** | `agy` client (`localhost`) | Native CLI | `local-orchestrator` + `local-executor` | Plans on `qwen4-35b-a3b`, delegates scoped edits/commands to `local-qwen3.5-9b` |
+| **`litellm-router`** | Gateway machine | Podman Quadlet | Exposes both aliases | OpenAI-compatible gateway enforcing Bearer auth; reachable only through Caddy on the internal `llm_network` |
+| **`caddy-proxy`** | Gateway machine | Podman Quadlet | — | TLS-terminating ingress for LiteLLM on `:8443` (see [Section 4.3](#43-caddy-caddy-proxy-with-tls)) |
+| **`agy` + `agy-local`** | `agy` client | Native CLI | `local-orchestrator` + `local-executor` | Plans on `qwen4-35b-a3b`, delegates scoped edits/commands to `local-qwen3.5-9b` |
 
 ---
 
@@ -94,7 +74,20 @@ flowchart LR
 
 On the DGX Spark, `vllm-server` runs inside Docker and publishes host port `8000` directly. There is no TLS termination built-in out of the box.
 
-### `vllm-server` (`docker-compose.yml`)
+### 2.1 Prepare the filesystem
+
+```bash
+# Config directory and persistent Hugging Face cache
+sudo mkdir -p /opt/vllm-server /var/lib/vllm-server/huggingface
+
+# Optional: pre-download the model instead of fetching it on first start
+pip install -U huggingface_hub
+hf download Qwen/Qwen4-35B-A3B-FP8 --cache-dir /var/lib/vllm-server/huggingface/hub
+```
+
+If the model is not pre-downloaded, vLLM downloads `Qwen/Qwen4-35B-A3B-FP8` into the cache on first start using `HF_TOKEN`. The first start takes several minutes.
+
+### 2.2 `vllm-server` (`/opt/vllm-server/docker-compose.yml`)
 
 ```yaml
 services:
@@ -110,63 +103,86 @@ services:
               count: all
               capabilities:
                 - gpu
+    # Share the host IPC namespace so PyTorch/NCCL can use shared memory efficiently
     ipc: host
     ulimits:
-      memlock: -1
-      stack: 67108864
-    shm_size: "64g"
+      memlock: -1          # allow pinned (page-locked) memory without a cap
+      stack: 67108864      # 64 MiB stack for CUDA / worker threads
+    shm_size: "64g"        # large /dev/shm for inter-process tensor transfer
     env_file:
-      - ./vllm.env
+      - ./vllm.env         # VLLM_API_KEY (Bearer auth) and HF_TOKEN
     ports:
-      - "8000:8000"
+      - "8000:8000"        # published directly on the host, no ingress proxy
     volumes:
+      # Persist downloaded weights across container restarts
       - "/var/lib/vllm-server/huggingface:/root/.cache/huggingface"
     command:
       - "--model"
       - "Qwen/Qwen4-35B-A3B-FP8"
-      - "--served-model-name"
+      - "--served-model-name"       # the alias clients (LiteLLM) request
       - "qwen4-35b-a3b"
       - "--host"
       - "0.0.0.0"
       - "--port"
       - "8000"
       - "--trust-remote-code"
-      - "--max-model-len"
+      - "--max-model-len"           # hard cap on prompt + output tokens per request
       - "262144"
-      - "--gpu-memory-utilization"
+      - "--gpu-memory-utilization"  # fraction of GPU memory vLLM may claim (weights + KV cache)
       - "0.75"
-      - "--kv-cache-dtype"
+      - "--kv-cache-dtype"          # store the KV cache in FP8 to roughly halve its memory
       - "fp8"
       - "--dtype"
       - "auto"
-      - "--disable-flashinfer-autotune"
-      - "--max-num-seqs"
+      - "--disable-flashinfer-autotune"  # skip startup kernel autotuning for faster, more predictable boots
+      - "--max-num-seqs"            # max concurrent sequences (requests) in a batch
       - "2"
-      - "--max-num-batched-tokens"
+      - "--max-num-batched-tokens"  # token budget per scheduler step; bounds prefill chunk size
       - "8192"
-      - "--enable-prefix-caching"
-      - "--enable-chunked-prefill"
-      - "--enable-auto-tool-choice"
-      - "--tool-call-parser"
+      - "--enable-prefix-caching"   # reuse KV blocks for repeated prompt prefixes (system prompt, tools)
+      - "--enable-chunked-prefill"  # interleave long prompt prefill with decode to keep latency low
+      - "--enable-auto-tool-choice" # let the model decide when to emit tool calls
+      - "--tool-call-parser"        # parse the model's tool-call format into OpenAI tool_calls
       - "qwen4"
-      - "--reasoning-parser"
+      - "--reasoning-parser"        # split reasoning tokens from the final answer
       - "qwen4"
-      - "--tensor-parallel-size"
+      - "--tensor-parallel-size"    # number of GPUs to shard the model across (one GPU here)
       - "1"
-    healthcheck:
+    healthcheck:                     # marks the container healthy once the model finishes loading
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       retries: 10
-      start_period: 180s
+      start_period: 180s             # grace period for the initial model load
 ```
 
-And the accompanying `vllm.env` (locked down with `chmod 600`):
+And the accompanying `/opt/vllm-server/vllm.env`:
 
 ```bash
 VLLM_API_KEY=<YOUR_SPARK_API_KEY>
 HF_TOKEN=<YOUR_HF_TOKEN>
 VLLM_USE_RUST_FRONTEND=1
+```
+
+### 2.3 Deploy and verify
+
+```bash
+# Lock down the secrets file
+sudo chmod 600 /opt/vllm-server/vllm.env
+
+# Start the container
+cd /opt/vllm-server
+docker compose up -d
+
+# Follow the model load until "Application startup complete"
+docker logs -f vllm-server
+
+# Wait for the healthcheck to report "healthy"
+docker ps --filter name=vllm-server
+
+# Confirm the API answers (uses the Spark API key)
+curl -sS http://localhost:8000/v1/models \
+  -H "Authorization: Bearer <YOUR_SPARK_API_KEY>" | jq .
 ```
 
 ---
@@ -175,7 +191,39 @@ VLLM_USE_RUST_FRONTEND=1
 
 On the machine with the AMD 7800 XT, `llama-server` is managed as a systemd service via a **Podman Quadlet** under `/etc/containers/systemd/`. Like `vllm-server`, it publishes its port (`8080`) directly on the host. There is no TLS termination built-in out of the box.
 
-### `llama-server` Quadlet (`/etc/containers/systemd/llama-server.container`)
+### 3.1 Prepare the filesystem and download the model
+
+```bash
+# Config directory and model directory
+sudo mkdir -p /opt/llama-server /var/lib/llama-server/models
+
+# Download the quantized GGUF
+pip install -U huggingface_hub
+sudo hf download unsloth/Qwen3.5-9B-GGUF Qwen3.5-9B-UD-Q6_K_XL.gguf \
+  --local-dir /var/lib/llama-server/models
+
+# Environment file read by the Quadlet (add ROCm overrides here if needed)
+echo 'HSA_OVERRIDE_GFX_VERSION=11.0.0' | sudo tee /opt/llama-server/llama.env
+sudo chmod 600 /opt/llama-server/llama.env
+
+# Confirm the GPU device nodes exist
+ls -l /dev/kfd /dev/dri/renderD128
+```
+
+### 3.2 `llama-server` Quadlet (`/etc/containers/systemd/llama-server.container`)
+
+Quadlet joins `\`-continued lines into a single `Exec=` value, so comments cannot sit inside the continuation. The flag reference below explains the important arguments:
+
+* `--ctx-size 262144` with `--parallel 4`: the total context is divided across slots, so each request gets `262144 / 4 = 65,536` tokens (prompt + output).
+* `--n-gpu-layers 99`: offloads every layer to the GPU.
+* `--batch-size` / `--ubatch-size`: logical and physical batch sizes for prompt processing; larger values speed up prefill and use more VRAM.
+* `--cache-type-k` / `--cache-type-v` `q8_0`: quantizes the KV cache to 8 bits to save VRAM.
+* `--cache-reuse 256`: reuses cached prefixes of at least 256 tokens between requests.
+* `--flash-attn on`: uses flash attention for faster, lower-memory attention.
+* `--jinja`: applies the model's chat template, which tool calling requires.
+* `--reasoning off` / `--reasoning-budget 0`: disables thinking tokens for fast executor turns.
+* `--temp`, `--top-p`, `--top-k`, `--min-p`, `--presence-penalty`: sampling settings tuned for deterministic code edits.
+* `--metrics`: exposes a Prometheus `/metrics` endpoint.
 
 ```ini
 [Unit]
@@ -193,7 +241,29 @@ GroupAdd=render
 SecurityLabelDisable=true
 Volume=/var/lib/llama-server/models:/models:Z
 PublishPort=0.0.0.0:8080:8080/tcp
-Exec=--host 0.0.0.0 --port 8080 --model /models/Qwen3.5-9B-UD-Q6_K_XL.gguf --alias local-qwen3.5-9b --ctx-size 262144 --parallel 4 --n-gpu-layers 99 --threads 6 --batch-size 2048 --ubatch-size 512 --cache-type-k q8_0 --cache-type-v q8_0 --cache-reuse 256 --flash-attn on --jinja --reasoning off --reasoning-budget 0 --temp 0.2 --top-p 0.8 --top-k 20 --min-p 0.0 --presence-penalty 0.0 --metrics
+Exec=--host 0.0.0.0 \
+  --port 8080 \
+  --model /models/Qwen3.5-9B-UD-Q6_K_XL.gguf \
+  --alias local-qwen3.5-9b \
+  --ctx-size 262144 \
+  --parallel 4 \
+  --n-gpu-layers 99 \
+  --threads 6 \
+  --batch-size 2048 \
+  --ubatch-size 512 \
+  --cache-type-k q8_0 \
+  --cache-type-v q8_0 \
+  --cache-reuse 256 \
+  --flash-attn on \
+  --jinja \
+  --reasoning off \
+  --reasoning-budget 0 \
+  --temp 0.2 \
+  --top-p 0.8 \
+  --top-k 20 \
+  --min-p 0.0 \
+  --presence-penalty 0.0 \
+  --metrics
 
 [Service]
 Restart=always
@@ -203,18 +273,39 @@ TimeoutStartSec=300
 WantedBy=multi-user.target
 ```
 
-Reload systemd and start the service:
+### 3.3 Deploy and verify
 
 ```bash
+# Generate the unit from the Quadlet and start it
 sudo systemctl daemon-reload
 sudo systemctl start llama-server.service
+
+# Confirm the service is active and watch the model load
+sudo systemctl status llama-server.service --no-pager
+sudo journalctl -u llama-server.service -f
+
+# Health check (returns {"status":"ok"} once the model is loaded)
+curl -sS http://localhost:8080/health
+
+# List the served model alias
+curl -sS http://localhost:8080/v1/models | jq .
 ```
 
 ---
 
-## 4. `agy` Client Machine: `litellm-router` + Caddy
+## 4. Gateway Machine: `litellm-router` + Caddy (TLS Enabled)
 
-`litellm-router` and `caddy-proxy` both run on the same machine as `agy`, as Podman Quadlets sharing an internal network (`llm_network`). Only Caddy publishes a host port, and only on loopback (`127.0.0.1:4000`). LiteLLM exposes both models under a single OpenAI-compatible endpoint and enforces a local `LITELLM_MASTER_KEY`.
+`litellm-router` and `caddy-proxy` run together on a dedicated gateway machine (`router.internal.example.com`) as Podman Quadlets sharing an internal network (`llm_network`). Only Caddy publishes a host port (`8443`, with TLS). LiteLLM exposes both models under a single OpenAI-compatible endpoint and enforces a `LITELLM_MASTER_KEY`.
+
+### 4.0 Prepare the filesystem
+
+```bash
+# Config directories for both services
+sudo mkdir -p /opt/litellm-router /opt/caddy-proxy
+
+# Create the config and env files from the sections below, then lock down the secrets
+sudo chmod 600 /opt/litellm-router/litellm.env /opt/caddy-proxy/caddy.env
+```
 
 ### 4.1 Shared Network (`/etc/containers/systemd/llm_network.network`)
 
@@ -307,18 +398,32 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-### 4.3 Caddy (`caddy-proxy`), TLS Disabled
+### 4.3 Caddy (`caddy-proxy`) with TLS
 
-Caddy is the single ingress for `agy`. With TLS disabled it simply forwards plain HTTP from `127.0.0.1:4000` to LiteLLM.
+Caddy is the single ingress for `agy`. It terminates TLS on port `8443` and forwards plain HTTP over `llm_network` to LiteLLM. The `caddy-cloudflare` image obtains real Let's Encrypt certificates for an internal hostname via DNS-01, without opening ports 80/443 to the internet.
+
+#### Environment File (`/opt/caddy-proxy/caddy.env`)
+
+```bash
+CLOUDFLARE_API_TOKEN=<YOUR_CLOUDFLARE_API_TOKEN>
+```
 
 #### `Caddyfile` (`/opt/caddy-proxy/Caddyfile`)
 
 ```caddyfile
 {
-    auto_https off
+    auto_https disable_redirects
+    email you@example.com
 }
 
-http://:4000 {
+https://router.internal.example.com:8443 {
+    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+            dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+    }
+
     handle {
         reverse_proxy http://litellm-router:4000 {
             flush_interval -1
@@ -338,9 +443,10 @@ After=network-online.target litellm-router.service
 Wants=litellm-router.service
 
 [Container]
-Image=docker.io/library/caddy:2-alpine
+Image=ghcr.io/caddybuilds/caddy-cloudflare:2.11-alpine
 ContainerName=caddy-proxy
-PublishPort=127.0.0.1:4000:4000/tcp
+EnvironmentFile=/opt/caddy-proxy/caddy.env
+PublishPort=0.0.0.0:8443:8443/tcp
 Volume=/opt/caddy-proxy/Caddyfile:/etc/caddy/Caddyfile:ro,Z
 Network=llm_network.network
 
@@ -351,77 +457,53 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-Reload systemd and start both services:
+#### Deploy and verify
 
 ```bash
+# Generate units from the Quadlets and start both services
 sudo systemctl daemon-reload
 sudo systemctl start litellm-router.service caddy-proxy.service
+
+# Confirm both services are active
+sudo systemctl status litellm-router.service caddy-proxy.service --no-pager
+
+# Caddy listens on the TLS port; LiteLLM publishes nothing on the host
+ss -tlnp | grep 8443
+
+# Watch Caddy obtain the certificate
+sudo journalctl -u caddy-proxy.service -f
+
+# Unauthenticated request returns 401
+curl -i -sS https://router.internal.example.com:8443/v1/models
+
+# Authenticated request lists both models (200)
+curl -sS https://router.internal.example.com:8443/v1/models \
+  -H "Authorization: Bearer <YOUR_LITELLM_MASTER_KEY>" | jq .
 ```
 
-### 4.4 Enabling TLS on Caddy
+### 4.4 TLS Alternatives and Notes
 
-Loopback HTTP is safe while Caddy only listens on `127.0.0.1`: traffic never leaves the host. Enable TLS if you expose Caddy on a LAN interface so other machines can share the gateway—otherwise your `Authorization: Bearer` master key and every code snippet in your prompts would cross the network in the clear.
+With TLS enabled, the `Authorization: Bearer` master key and every code snippet in your prompts are encrypted on the way to the gateway. Open port `8443` only to the networks that need it.
 
-1. **Switch to a TLS-capable Caddy build.** Use the Cloudflare DNS plugin image (`ghcr.io/caddybuilds/caddy-cloudflare:2.11-alpine`) to get real Let's Encrypt certificates for an internal hostname via DNS-01, without opening ports 80/443 to the internet. Put the token in `/opt/caddy-proxy/caddy.env` (`chmod 600`):
-
-   ```bash
-   CLOUDFLARE_API_TOKEN=<YOUR_CLOUDFLARE_API_TOKEN>
-   ```
-
-2. **Replace the `Caddyfile`**: remove `auto_https off` and give the site a real HTTPS address:
-
-   ```caddyfile
-   {
-       auto_https disable_redirects
-       email you@example.com
-   }
-
-   https://router.internal.example.com:8443 {
-       tls {
-           issuer acme {
-               dir https://acme-v02.api.letsencrypt.org/directory
-               dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-           }
-       }
-
-       handle {
-           reverse_proxy http://litellm-router:4000 {
-               flush_interval -1
-           }
-       }
-   }
-   ```
-
-   (For a single-machine setup with no public DNS, `tls internal` on a `https://localhost:8443` site uses Caddy's local CA instead; you'll need to trust that CA on the client.)
-
-3. **Update the Quadlet**: switch the image, load the token, and publish the TLS port instead of `4000`:
-
-   ```ini
-   Image=ghcr.io/caddybuilds/caddy-cloudflare:2.11-alpine
-   EnvironmentFile=/opt/caddy-proxy/caddy.env
-   PublishPort=0.0.0.0:8443:8443/tcp
-   ```
-
-4. **Point `agy` at the HTTPS endpoint** in `~/.config/antigravity-spark.env`:
-
-   ```bash
-   AGY_LLM_GATEWAY_URL=https://router.internal.example.com:8443
-   ```
-
-If you don't want to manage DNS-01 certificates, two clean alternatives are:
-* **SSH local port forwarding**: `ssh -N -L 127.0.0.1:4000:127.0.0.1:4000 user@router-host`, keeping `AGY_LLM_GATEWAY_URL=http://127.0.0.1:4000`.
-* **Mesh VPN (WireGuard / Tailscale)**: Bind Caddy to the VPN interface IP so all traffic is encrypted at the tunnel layer.
+* **Caddy's local CA:** For a setup with no public DNS, use `tls internal` on the `https://router.internal.example.com:8443` site instead of the `issuer acme` block. Caddy issues certificates from its own CA, and each client must trust that CA.
+* **Disabling TLS (loopback only):** If Caddy and `agy` share one machine, replace the Caddyfile with `{ auto_https off }` and `http://:4000 { reverse_proxy http://litellm-router:4000 { flush_interval -1 } }`, use the stock `docker.io/library/caddy:2-alpine` image, and publish `127.0.0.1:4000:4000/tcp`. Never publish plaintext HTTP on a LAN interface.
+* **SSH local port forwarding:** `ssh -N -L 127.0.0.1:4000:127.0.0.1:4000 user@router-host` carries plaintext traffic through an encrypted tunnel.
+* **Mesh VPN (WireGuard / Tailscale):** Bind Caddy to the VPN interface IP so the tunnel layer encrypts all traffic.
 
 ---
 
 ## 5. Configuring Antigravity CLI (`agy`)
 
-Antigravity switches from cloud `agy` quota to a custom OpenAI-compatible gateway purely via `AGY_LLM_GATEWAY_*` environment variables. Global custom agents live in `~/.gemini/config/agents/*.md`.
+Antigravity switches from cloud `agy` quota to a custom OpenAI-compatible gateway purely via `AGY_LLM_GATEWAY_*` environment variables. Global custom agents live in `~/.gemini/config/agents/*.md`. Create the directories first:
+
+```bash
+mkdir -p ~/.config ~/.gemini/config/agents ~/.local/bin
+```
 
 ### 5.1 Gateway Environment File (`~/.config/antigravity-spark.env`)
 
 ```bash
-AGY_LLM_GATEWAY_URL=http://127.0.0.1:4000
+AGY_LLM_GATEWAY_URL=https://router.internal.example.com:8443
 AGY_LLM_GATEWAY_API_KEY=<YOUR_LITELLM_MASTER_KEY>
 AGY_LLM_GATEWAY_WIRE_PROTOCOL="openai"
 
@@ -577,7 +659,17 @@ fi
 exec agy "${extra_args[@]}" "$@"
 ```
 
-Make it executable with `chmod +x ~/.local/bin/agy-local`.
+Make it executable with `chmod +x ~/.local/bin/agy-local`, then confirm the agents and models load:
+
+```bash
+chmod +x ~/.local/bin/agy-local
+
+# local-qwen3.5-9b must appear first
+agy-local models
+
+# local-orchestrator and local-executor must appear
+agy-local agents
+```
 
 ---
 
@@ -585,11 +677,11 @@ Make it executable with `chmod +x ~/.local/bin/agy-local`.
 
 ### 6.1 TLS and Where LiteLLM Runs
 
-In the architecture above, Caddy and `litellm-router` run on the **same machine** as `agy`, and Caddy binds strictly to `127.0.0.1:4000`. Loopback HTTP is safe here because traffic never leaves the host, which is why TLS is disabled by default.
+In the architecture above, Caddy and `litellm-router` run on a **dedicated gateway machine**, separate from `agy`. Caddy terminates TLS on `:8443`, so the `Authorization: Bearer` master key and your prompts are encrypted between every `agy` client and the gateway.
 
-The two LAN hops (`litellm-router` → `vllm-server` on `:8000`, and `litellm-router` → `llama-server` on `:8080`) are plain HTTP. Keep them on a trusted network segment or a VPN interface.
+The two LAN hops (`litellm-router` → `vllm-server` on `:8000`, and `litellm-router` → `llama-server` on `:8080`) are plain HTTP. Keep them on a trusted network segment or a VPN interface, or front the backends with TLS as well.
 
-If you instead run LiteLLM and Caddy on a **different machine** from `agy` (for example, hosting them centrally on a homelab server so multiple laptops can share one gateway), **do not** publish Caddy over plaintext HTTP on a LAN interface. Follow [Section 4.4](#44-enabling-tls-on-caddy) to enable TLS, or use SSH port forwarding / a mesh VPN.
+If you instead run LiteLLM and Caddy on the **same machine** as `agy`, loopback HTTP is safe, but do not publish Caddy over plaintext HTTP on a LAN interface. See [Section 4.4](#44-tls-alternatives-and-notes) for the loopback-only variant, SSH port forwarding, and mesh VPN options.
 
 ### 6.2 Handling `model:` Frontmatter Parsing in `local-executor`
 
@@ -602,9 +694,9 @@ At first glance, you might expect to write the gateway model ID directly in `~/.
 model: local-qwen3.5-9b
 ```
 
-**What actually happens:** `agy` validates the `model:` field in agent YAML frontmatter strictly against its built-in tier aliases: `inherit`, `flash`, `flash_lite`, and `pro`. If you put an arbitrary gateway model ID like `local-qwen3.5-9b` or `qwen4-35b-a3b`, `agy` **silently skips loading the entire agent file**—it won't show up in `agy agents`, and `local-orchestrator` won't see `local-executor` in its available subagents list.
+**What actually happens:** `agy` validates the `model:` field in agent YAML frontmatter strictly against its built-in tier aliases: `inherit`, `flash`, `flash_lite`, and `pro`. If you put an arbitrary gateway model ID like `local-qwen3.5-9b` or `qwen4-35b-a3b`, `agy` **silently skips loading the entire agent file**—it does not show up in `agy agents`, and `local-orchestrator` does not see `local-executor` in its available subagents list.
 
-Meanwhile, setting `model: inherit` on `local-executor.md` would cause the subagent to inherit `qwen4-35b-a3b` from `local-orchestrator`, defeating the purpose of offloading execution to the fast local GPU.
+Meanwhile, setting `model: inherit` on `local-executor.md` causes the subagent to inherit `qwen4-35b-a3b` from `local-orchestrator`, defeating the purpose of offloading execution to the fast local GPU.
 
 **The solution relies on how `agy` resolves tier aliases in gateway mode:**
 
@@ -652,18 +744,18 @@ curl -sS http://spark.internal.example.com:8000/v1/models \
 curl -sS http://amd-7800-xt.internal.example.com:8080/health
 ```
 
-### 2. Verify the Caddy + LiteLLM Gateway on the `agy` Client
+### 2. Verify the Caddy + LiteLLM Gateway (TLS)
 
 ```bash
-# Confirm loopback-only bind (Caddy)
-ss -tlnp | grep 4000
+# On the gateway machine: confirm Caddy listens on the TLS port
+ss -tlnp | grep 8443
 
-# Unauthenticated request must return 401
-curl -i -sS http://127.0.0.1:4000/v1/models
+# On the agy client: unauthenticated request must return 401
+curl -i -sS https://router.internal.example.com:8443/v1/models
 
 # Authenticated request lists both models
 source ~/.config/antigravity-spark.env
-curl -sS http://127.0.0.1:4000/v1/models \
+curl -sS "$AGY_LLM_GATEWAY_URL/v1/models" \
   -H "Authorization: Bearer $AGY_LLM_GATEWAY_API_KEY" | jq .
 ```
 
@@ -685,10 +777,10 @@ agy-local -p "Invoke local-executor to reply with HELLO_FROM_EXECUTOR, then retu
 
 ### 5. Confirm Split Routing in Service Logs
 
-Check the timestamps in the `litellm-router` and `caddy-proxy` logs on the `agy` client, and the `llama-server` log on the AMD 7800 XT machine, right after the smoke test:
+Check the timestamps in the `litellm-router` and `caddy-proxy` logs on the gateway machine, and the `llama-server` log on the AMD 7800 XT machine, right after the smoke test:
 
 ```bash
-# On the agy client
+# On the gateway machine
 journalctl -u caddy-proxy.service -u litellm-router.service --since "2 minutes ago" --no-pager
 
 # On the AMD 7800 XT machine
@@ -698,4 +790,4 @@ journalctl -u llama-server.service --since "2 minutes ago" --no-pager
 docker logs --since 2m vllm-server
 ```
 
-You should see `local-orchestrator`'s initial planning request routed to `qwen4-35b-a3b` on the DGX Spark, followed seconds later by `local-executor`'s request hitting `local-qwen3.5-9b` on the AMD 7800 XT `llama-server`.
+The logs show `local-orchestrator`'s initial planning request routed to `qwen4-35b-a3b` on the DGX Spark, followed seconds later by `local-executor`'s request hitting `local-qwen3.5-9b` on the AMD 7800 XT `llama-server`.

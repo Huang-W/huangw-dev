@@ -6,24 +6,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const resultsOutput = document.getElementById('results-output');
     const errorMessage = document.getElementById('error-message');
     const copyBtn = document.getElementById('copy-btn');
+    const statusEl = document.getElementById('results-status');
+    let userInteracted = false;
+
+    function say(msg) {
+        statusEl.textContent = '';
+        requestAnimationFrame(() => { statusEl.textContent = msg; });
+    }
 
     // Wire up events
     [ipInput, leadingZerosToggle, showLinksToggle].forEach(el => {
-        el.addEventListener('input', generateAndRender);
-        el.addEventListener('change', generateAndRender);
+        el.addEventListener('input', () => { userInteracted = true; generateAndRender(); });
+        el.addEventListener('change', () => { userInteracted = true; generateAndRender(); });
     });
 
     copyBtn.addEventListener('click', () => {
-        const text = Array.from(resultsOutput.querySelectorAll('.output-line'))
-            .map(line => line.textContent)
-            .join('\n');
-        navigator.clipboard.writeText(text).then(() => {
+        const lines = Array.from(resultsOutput.querySelectorAll('.output-line'))
+            .map(line => line.textContent);
+        const text = lines.join('\n');
+        const done = () => {
             const originalText = copyBtn.textContent;
             copyBtn.textContent = 'Copied!';
+            say(`Copied all ${lines.length} notations to clipboard`);
             setTimeout(() => {
                 copyBtn.textContent = originalText;
             }, 2000);
-        });
+        };
+        const fallback = () => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (err) { }
+            document.body.removeChild(ta);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, fallback);
+        } else {
+            fallback();
+        }
     });
 
     // Initial render
@@ -146,12 +169,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const ipParts = parseIP(ipStr);
         if (!ipParts) {
             errorMessage.style.display = 'block';
+            ipInput.setAttribute('aria-invalid', 'true');
             resultsOutput.innerHTML = '';
             countBadge.textContent = '0';
             return;
         }
 
         errorMessage.style.display = 'none';
+        ipInput.setAttribute('aria-invalid', 'false');
 
         let val = (ipParts[0] * 16777216) + (ipParts[1] * 65536) + (ipParts[2] * 256) + ipParts[3];
 
@@ -172,6 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
         allResults = Array.from(new Set(allResults));
 
         countBadge.textContent = allResults.length;
+        if (userInteracted) say(`Generated ${allResults.length} IPv4 notations`);
 
         let maxLen = 0;
         if (showLinks) {
@@ -187,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
             html += '<div class="output-line">';
             if (showLinks) {
                 const spaces = ' '.repeat(maxLen + 4 - result.length);
-                html += `<span>${result}${spaces}</span><a href="http://${result}" target="_blank" style="text-decoration:none;">http://${result}</a>`;
+                html += `<span>${result}${spaces}</span><a href="http://${result}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">http://${result}</a>`;
             } else {
                 html += `<span>${result}</span>`;
             }

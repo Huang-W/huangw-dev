@@ -2,18 +2,28 @@
 layout: post
 title:  "Hybrid (cloud) email"
 date:   2025-09-08 13:00:00 -0700
-categories: ses s3 sns http porkbun cloudflare aws dovecot mailcow
+tags: [ses, s3, sns, http, porkbun, cloudflare, aws, dovecot, mailcow]
 description: "Cheap option for unlimited custom domain emails (for those that don't value their time)."
-mermaid: true
+redirect_from:
+  - /ses/s3/sns/http/porkbun/cloudflare/aws/dovecot/mailcow/2025/09/08/hybrid-email.html
 ---
 
-I started this project with a few goals in mind:
-1. Support email receiving for multiple [FQDAs](https://en.wikipedia.org/wiki/Fully_qualified_domain_address) in the same domain.
-2. Email backed up to cloud.
-3. Support email sending for multiple FQDAs in the same domain.
-4. Email reading can be done using mail client on local network.
+## Requirements
 
-# Smtp server
+1. Your own public domain with ability to change the authoratative nameservers for your domain. Choose a domain registrar that support changing authoritative nameservers, such as Porkbun, GoDaddy, Namecheap, Google Domains, etc. Avoid domain registrars that don't support changing authoritative nameservers, such as Cloudflare and Wix: they are cheaper than other options, but locking the authoritative nameservers to them creates vendor lock-in to their platform and services, and it means they can take down your site without any recourse for you. Avoid domain resellers like Shopify, Wordpress, etc... as well for similar reasons.
+2. An AWS account with the `us-east-1` region enabled for SES (Simple Email Service) support.
+3. Access keys for the AWS account with the following permissions:
+```
+```
+4. A cloudflare account with an API key.
+5. [Terraform](https://developer.hashicorp.com/terraform/install) installed locally.
+6. Git client installed locally with access to [github](https://github.com/).
+
+## DNS configuration
+
+
+
+## Smtp server
 
 Initially, I chose to use [Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/Welcome.html) as an SMTP server over a fully self-hosted option for a few reasons:
 1. Leverage the reputation of IP pools owned by SES for sending emails
@@ -23,9 +33,9 @@ From what I've heard, IP is one of the biggest factor in email rejection, and ca
 
 In practice though, the age of my domain still impacts my reputation, and I've gotten reports that my emails still hit the spam filter.
 
-# Design overview
+## Design overview
 
-[![email-hybrid-solution](/assets/img/SES-Home-Hybrid-v2.webp)](/assets/img/SES-Home-Hybrid-v2.webp)
+[![Hybrid email architecture diagram: a domain registered at Porkbun uses Cloudflare DNS; AWS SES in us-east-1 receives mail into S3, SNS sends a webhook to a Dovecot VM at home that serves IMAP to an email client, and outgoing mail is sent through SES over SMTP](/assets/img/SES-Home-Hybrid-v2.webp)](/assets/img/SES-Home-Hybrid-v2.webp)
 
 The final flow is :
 1. Send emails using SES
@@ -37,4 +47,4 @@ The final flow is :
 
 I ended up creating a subdomain for email sending, since SES email receiving didn't support wildcards.
 
-![ses-email-receive](/assets/img/2025-09-08_17-09.png)
+![Terraform aws_ses_receipt_rule listing many per-company recipient addresses at huangw.dev, with the applications.huangw.dev entry highlighted in red](/assets/img/2025-09-08_17-09.png)

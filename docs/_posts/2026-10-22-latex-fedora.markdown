@@ -2,10 +2,12 @@
 layout: post
 title:  "Building a Resume with Latex on Fedora 44"
 date:   2026-10-22 18:02:00 -0700
-categories: fedora linux latex xelatex latexmk resume vscode
+tags: [fedora, linux, latex, xelatex, latexmk, resume, vscode]
 description: "How to build a XeLaTeX resume template on Fedora 44, with optional auto-build in VS Code."
 mermaid: false
 asciinema: true
+redirect_from:
+  - /fedora/linux/latex/xelatex/latexmk/resume/vscode/2026/10/22/latex-fedora.html
 ---
 
 As many of you know, LaTeX is one of the most popular tools for producing scientific documents. The ability to share a common vocabulary and formatting convention -- especially within a journal or university -- really brings up the efficiency of researchers and the quality of the final products. Some of our friends even use LaTeX to [take notes](https://castel.dev/post/lecture-notes-1/)!
@@ -20,8 +22,7 @@ I'm not an expert on LaTeX, so I'm not going to go into too much detail about it
 
 Clone the git repository: `git clone https://github.com/Xyz-yuanhf/yuan-resume && cd yuan-resume`.
 
-```asciinema-latex-git-clone
-```
+<details class="transcript-details"><summary>Text summary of terminal recording</summary><p>The terminal runs <code>git clone https://github.com/Xyz-yuanhf/yuan-resume</code> and changes into the new <code>yuan-resume</code> directory.</p></details>
 
 The resume content is in `main.tex`, and the styling (layout, fonts, section formatting) is in `myresume.sty`. The fonts the template uses ship with the repo in the `Fonts/` directory.
 
@@ -51,8 +52,7 @@ sudo dnf install latexmk texlive texlive-enumitem texlive-latexindent
 
 From the root of the repo, run: `latexmk -synctex=1 -interaction=nonstopmode -file-line-error -xelatex -outdir=./ main`.
 
-```asciinema-latex-build
-```
+<details class="transcript-details"><summary>Text summary of terminal recording</summary><p>The terminal runs <code>latexmk -synctex=1 -interaction=nonstopmode -file-line-error -xelatex -outdir=./ main</code> inside the <code>yuan-resume</code> directory, which builds <code>main.pdf</code>, then returns to the shell prompt.</p></details>
 
 ### What each flag does:
 

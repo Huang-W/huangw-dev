@@ -2,8 +2,10 @@
 layout: post
 title:  "Generating a PGP key in 2025"
 date:   2025-08-15 14:12:37 -0700
-categories: pgp paperkey gpg openpgp qrencode ltr zbar encryption signature
+tags: [pgp, paperkey, gpg, openpgp, qrencode, ltr, zbar, encryption, signature]
 description: "A short guide on generating a pgp key (the right way) in 2025"
+redirect_from:
+  - /pgp/paperkey/gpg/openpgp/qrencode/ltr/zbar/encryption/signature/2025/08/15/pgp-install.html
 ---
 
 - [Summary](#summary)
@@ -16,11 +18,11 @@ description: "A short guide on generating a pgp key (the right way) in 2025"
 - [Export your public keyring](#export-your-public-keyring)
 - [Export the private portion of your primary key](#export-the-private-portion-of-your-primary-key)
 - [Prepare secret bits of primary key for printing](#prepare-secret-bits-of-primary-key-for-printing)
-- [Short summary/breather](#short-summary/breather)
+- [Short summary/breather](#short-summarybreather)
 - [Change the passphrase on your subkeys](#change-the-passphrase-on-your-subkeys)
 - [Export secret subkeys](#export-secret-subkeys)
-- [(Optional) Prepare QR code for revocation certificate](#(optional)-prepare-qr-code-for-revocation-certificate)
-- [(Optional) Prepare QR code for secret bits on primary key](#(optional)-prepare-qr-code-for-secret-bits-on-primary-key)
+- [(Optional) Prepare QR code for revocation certificate](#optional-prepare-qr-code-for-revocation-certificate)
+- [(Optional) Prepare QR code for secret bits on primary key](#optional-prepare-qr-code-for-secret-bits-on-primary-key)
 - [Print secrets](#print-secrets)
 - [Conclusion](#conclusion)
 
@@ -47,11 +49,11 @@ When we are done, we will have three things:
 
 The first secret subkey will have *encryption* capabilities and can be used to decrypt messages that colleagues might encrypt using the first public subkey.
 
-![Screenshot of how encryption works in pgp](/assets/img/PGP_encryption_diagram.svg)
+![Diagram of PGP encryption: a sender encrypts a message with the recipient public encryption subkey, and the recipient decrypts it with the matching secret subkey](/assets/img/PGP_encryption_diagram.svg)
 
 The second secret subkey will have *signing* capabilities and can be used to generate a signature for any artifact. Consumers of the artifacts can verify the artifacts are unmodified using the second public subkey.
 
-![Screenshot of how signatures work in pgp](/assets/img/Private_key_signing.svg)
+![Diagram of PGP signing: the signer creates a signature with a secret signing subkey, and consumers verify the artifact with the public signing subkey](/assets/img/Private_key_signing.svg)
 
 ## Preparation
 
@@ -65,11 +67,11 @@ We will need a few things:
 
 Load fedora KDE live environment onto a USB flash drive **A** according to instructions from [https://fedoraproject.org/kde/download](https://fedoraproject.org/kde/download)
 
-![Content of flash drive A](/assets/img/2025-08-16_14-41.png)
+![File listing of flash drive A containing the Fedora live boot folders boot, EFI, LiveOS and System](/assets/img/2025-08-16_14-41.png)
 
 Download the paperkey RPM from https://koji.fedoraproject.org/koji/packageinfo?packageID=5241 and put it on USB flash drive **B**. Make sure that the version of fedora is the same as your live environment: version is determined by the `fc` suffix at the end of the RPM.
 
-![Content of dlash drive B](/assets/img/2025-08-16_14-51.png)
+![File listing of flash drive B containing the paperkey, qrencode and zbar Fedora RPM packages](/assets/img/2025-08-16_14-51.png)
 
 Restart the computer and modify the boot sequence so that flash drive **A** is first in the boot sequence.
 
@@ -174,7 +176,7 @@ uid           [ultimate] Ward (https://huangw.dev) <ward@huangw.dev>
 
 We'll generate two subkeys next. One for encryption, and another for signing.
 
-![Fig. 7 OpenPGP certificates can contain multiple subkeys.](/assets/img/Binding_Subkeys.svg)
+![Diagram from the OpenPGP documentation showing that an OpenPGP certificate can contain multiple subkeys bound to the primary key](/assets/img/Binding_Subkeys.svg)
 
 The `gpg --edit-key <uid>` command will open an interactive prompt. If you didn't try creating multiple keys, you should have only 1 keyring available to you right now, and it will be selected by default.
 
@@ -523,11 +525,11 @@ $ lpr revocation-certificate.eps
 
 We're done! Our pgp key is ready to use. Flashdrive **B** contains our public keyring and secret subkeys.
 
-![Flashdrive B contains two files](/assets/img/2025-08-16_15-44.png)
+![File listing of flash drive B showing my-public-key.gpg and my-secret-subkeys.gpg](/assets/img/2025-08-16_15-44.png)
 
 And we have printed the secret bits of our primary key, and printed a revocation certificate.
 
-![cat.png](/assets/img/secret.png)
+![Example QR code encoding the printed secret bits of a PGP primary key](/assets/img/secret.png)
 
 There is still a lot we can do:
 1. Set up a [WKD](https://wiki.gnupg.org/WKD): domain + DNS + web hosting + HTML/CSS/JS
