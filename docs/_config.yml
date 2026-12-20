@@ -30,6 +30,7 @@ linkedin_username: huangw91
 rss: rss
 darkmode: true
 lang: en-US
+timezone: America/Los_Angeles
 permalink: /blog/:year/:month/:day/:title/
 
 author:
